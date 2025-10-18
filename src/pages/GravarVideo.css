@@ -1,0 +1,128 @@
+.gravar-video-content {
+  --background: #f5f5f5;
+}
+
+.camera-container {
+  width: 100%;
+  background: #000;
+  position: relative;
+  margin-bottom: 16px;
+}
+
+.camera-preview,
+.video-preview {
+  width: 100%;
+  padding-top: 75%; /* 4:3 aspect ratio */
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #1a1a1a;
+}
+
+.camera-preview {
+  flex-direction: column;
+}
+
+.camera-icon {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 80px;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.camera-preview p {
+  position: absolute;
+  top: 60%;
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 14px;
+}
+
+.video-preview img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.recording-indicator {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  background: rgba(220, 38, 38, 0.9);
+  color: white;
+  padding: 6px 12px;
+  border-radius: 20px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  animation: pulse 1.5s infinite;
+}
+
+.rec-dot {
+  width: 8px;
+  height: 8px;
+  background: white;
+  border-radius: 50%;
+  animation: blink 1s infinite;
+}
+
+@keyframes blink {
+  0%, 50% { opacity: 1; }
+  51%, 100% { opacity: 0.3; }
+}
+
+@keyframes pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+.video-duration-badge {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  background: rgba(0, 0, 0, 0.8);
+  color: white;
+  padding: 4px 10px;
+  border-radius: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.recording-controls {
+  padding: 20px;
+}
+
+.record-button {
+  height: 60px;
+  font-size: 18px;
+  font-weight: 600;
+  --border-radius: 30px;
+}
+
+.upload-controls {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gravar-video-content ion-card {
+  margin: 16px;
+  border-radius: 12px;
+}
+
+.gravar-video-content ion-item {
+  --padding-start: 0;
+  --inner-padding-end: 0;
+}
+
+.gravar-video-content ion-label[position="stacked"] {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
