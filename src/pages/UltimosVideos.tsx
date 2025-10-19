@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   IonContent,
   IonHeader,
@@ -12,75 +12,29 @@ import {
   IonIcon,
   IonButton,
   IonSearchbar,
-  IonGrid,
-  IonRow,
-  IonCol,
-  IonChip,
-  IonLabel
+  IonSpinner,
+  IonRefresher,
+  IonRefresherContent
 } from '@ionic/react';
-import { heart, heartOutline, share, time } from 'ionicons/icons';
+import { heart, heartOutline, share } from 'ionicons/icons';
+import { useApp } from '../contexts/AppContext';
 import './UltimosVideos.css';
 
-interface Video {
-  id: number;
-  title: string;
-  thumbnail: string;
-  duration: string;
-  views: string;
-  uploadDate: string;
-  channel: string;
-  isFavorite: boolean;
-}
-
 const UltimosVideos: React.FC = () => {
+  const { videos, toggleFavorite, loadVideos, loading } = useApp();
   const [searchText, setSearchText] = useState('');
-  const [videos, setVideos] = useState<Video[]>([
-    {
-      id: 1,
-      title: 'Como criar apps com Ionic Framework',
-      thumbnail: 'https://via.placeholder.com/320x180/FF0000/FFFFFF?text=Video+1',
-      duration: '12:45',
-      views: '15K',
-      uploadDate: '2 dias atrás',
-      channel: 'Tech Academy',
-      isFavorite: false
-    },
-    {
-      id: 2,
-      title: 'React Hooks: Guia Completo',
-      thumbnail: 'https://via.placeholder.com/320x180/61DAFB/000000?text=Video+2',
-      duration: '25:30',
-      views: '32K',
-      uploadDate: '1 semana atrás',
-      channel: 'Dev Master',
-      isFavorite: true
-    },
-    {
-      id: 3,
-      title: 'TypeScript para Iniciantes',
-      thumbnail: 'https://via.placeholder.com/320x180/3178C6/FFFFFF?text=Video+3',
-      duration: '18:20',
-      views: '8.5K',
-      uploadDate: '3 dias atrás',
-      channel: 'Code Lab',
-      isFavorite: false
-    },
-    {
-      id: 4,
-      title: 'Design Patterns em JavaScript',
-      thumbnail: 'https://via.placeholder.com/320x180/F7DF1E/000000?text=Video+4',
-      duration: '30:15',
-      views: '45K',
-      uploadDate: '5 dias atrás',
-      channel: 'Pro Coders',
-      isFavorite: false
-    }
-  ]);
 
-  const toggleFavorite = (id: number) => {
-    setVideos(videos.map(video => 
-      video.id === id ? { ...video, isFavorite: !video.isFavorite } : video
-    ));
+  const handleToggleFavorite = async (id: string) => {
+    try {
+      await toggleFavorite(id);
+    } catch (error) {
+      console.error('Erro ao favoritar:', error);
+    }
+  };
+
+  const handleRefresh = async (event: CustomEvent) => {
+    await loadVideos();
+    event.detail.complete();
   };
 
   const filteredVideos = videos.filter(video =>
@@ -88,7 +42,21 @@ const UltimosVideos: React.FC = () => {
     video.channel.toLowerCase().includes(searchText.toLowerCase())
   );
 
-  return (
+  if (loading) {
+    return (
+      <IonPage>
+        <IonHeader>
+          <IonToolbar color="danger">
+            <IonTitle>Últimos Vídeos</IonTitle>
+          </IonToolbar>
+        </IonHeader>
+        <IonContent className="ion-text-center ion-padding">
+          <IonSpinner name="crescent" />
+          <p>Carregando vídeos...</p>
+        </IonContent>
+      </IonPage>
+    );
+  }  return (
     <IonPage>
       <IonHeader>
         <IonToolbar color="danger">
@@ -105,6 +73,10 @@ const UltimosVideos: React.FC = () => {
       </IonHeader>
       
       <IonContent fullscreen>
+        <IonRefresher slot="fixed" onIonRefresh={handleRefresh}>
+          <IonRefresherContent></IonRefresherContent>
+        </IonRefresher>
+
         <div className="video-list">
           {filteredVideos.map((video) => (
             <IonCard key={video.id} className="video-card">
@@ -131,7 +103,7 @@ const UltimosVideos: React.FC = () => {
                   <IonButton
                     fill="clear"
                     size="small"
-                    onClick={() => toggleFavorite(video.id)}
+                    onClick={() => handleToggleFavorite(video.id)}
                   >
                     <IonIcon
                       slot="start"
@@ -149,6 +121,13 @@ const UltimosVideos: React.FC = () => {
               </IonCardContent>
             </IonCard>
           ))}
+
+          {filteredVideos.length === 0 && (
+            <div className="empty-state">
+              <h3>Nenhum vídeo encontrado</h3>
+              <p>Tente buscar por outro termo</p>
+            </div>
+          )}
         </div>
       </IonContent>
     </IonPage>

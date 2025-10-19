@@ -15,30 +15,47 @@ import {
   IonItem,
   IonLabel,
   IonAlert,
-  IonFab,
-  IonFabButton
+  IonToast,
+  IonActionSheet
 } from '@ionic/react';
 import {
   videocam,
   stopCircle,
-  play,
-  trash,
   cloudUpload,
-  camera
+  camera,
+  trash,
+  image
 } from 'ionicons/icons';
+import { useApp } from '../contexts/AppContext';
+import CameraService from '../services/CameraService';
 import './GravarVideo.css';
 
 const GravarVideo: React.FC = () => {
+  const { addVideo } = useApp();
   const [isRecording, setIsRecording] = useState(false);
   const [recordedVideo, setRecordedVideo] = useState<string | null>(null);
   const [videoTitle, setVideoTitle] = useState('');
   const [videoDescription, setVideoDescription] = useState('');
   const [showAlert, setShowAlert] = useState(false);
+  const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+  const [showActionSheet, setShowActionSheet] = useState(false);
   const [recordingTime, setRecordingTime] = useState(0);
-  const videoRef = useRef<HTMLVideoElement>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
-  const startRecording = () => {
+  const startRecording = async () => {
+    // Verificar permissões primeiro
+    const hasPermission = await CameraService.checkPermissions();
+    
+    if (!hasPermission) {
+      const granted = await CameraService.requestPermissions();
+      if (!granted) {
+        setToastMessage('Permissão de câmera negada');
+        setShowToast(true);
+        return;
+      }
+    }
+
     setIsRecording(true);
     setRecordingTime(0);
     
@@ -48,14 +65,35 @@ const GravarVideo: React.FC = () => {
     }, 1000);
   };
 
-  const stopRecording = () => {
+  const stopRecording = async () => {
     setIsRecording(false);
     if (timerRef.current) {
       clearInterval(timerRef.current);
     }
     
-    // Simular vídeo gravado
-    setRecordedVideo('https://via.placeholder.com/640x360/000000/FFFFFF?text=Video+Gravado');
+    // Capturar da câmera
+    const videoPath = await CameraService.takePhoto();
+    
+    if (videoPath) {
+      setRecordedVideo(videoPath);
+    } else {
+      setToastMessage('Erro ao capturar vídeo');
+      setShowToast(true);
+    }
+  };
+
+  const pickFromGallery = async () => {
+    const videoPath = await CameraService.pickFromGallery();
+    
+    if (videoPath) {
+      setRecordedVideo(videoPath);
+      setRecordingTime(0);
+    } else {
+      setToastMessage('Nenhum arquivo selecionado');
+      setShowToast(true);
+    }
+    
+    setShowActionSheet(false);
   };
 
   const deleteVideo = () => {
@@ -65,21 +103,41 @@ const GravarVideo: React.FC = () => {
     setRecordingTime(0);
   };
 
-  const uploadVideo = () => {
+  const uploadVideo = async () => {
     if (!videoTitle.trim()) {
       setShowAlert(true);
       return;
     }
     
-    // Aqui você implementaria o upload real
-    console.log('Uploading video:', {
-      title: videoTitle,
-      description: videoDescription,
-      duration: recordingTime
-    });
-    
-    // Limpar após upload
-    deleteVideo();
+    try {
+      const newVideo = {
+        id: Date.now().toString(),
+        title: videoTitle,
+        thumbnail: recordedVideo || 'https://via.placeholder.com/320x180/000000/FFFFFF?text=Novo+Video',
+        duration: formatTime(recordingTime),
+        views: '0',
+        uploadDate: 'Agora',
+        channel: 'Meu Canal',
+        isFavorite: false,
+        videoUrl: recordedVideo || undefined,
+        description: videoDescription
+      };
+
+      await addVideo(newVideo);
+      
+      setToastMessage('Vídeo publicado com sucesso!');
+      setShowToast(true);
+      
+      // Limpar formulário
+      setTimeout(() => {
+        deleteVideo();
+      }, 1000);
+      
+    } catch (error) {
+      console.error('Erro ao publicar:', error);
+      setToastMessage('Erro ao publicar vídeo');
+      setShowToast(true);
+    }
   };
 
   const formatTime = (seconds: number) => {

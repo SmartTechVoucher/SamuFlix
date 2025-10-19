@@ -1,8 +1,53 @@
+/* Loading States */
+.loading-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  text-align: center;
+}
+
+.loading-container ion-spinner {
+  margin-bottom: 16px;
+}
+
+.loading-container p {
+  color: var(--ion-color-medium);
+  margin: 0;
+}
+
+.loading-messages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  text-align: center;
+}
+
+.loading-messages ion-spinner {
+  margin-bottom: 12px;
+}
+
+.loading-messages p {
+  color: rgba(0, 0, 0, 0.5);
+  margin: 0;
+  font-size: 14px;
+}
+
+/* Lista de Contatos */
 .contact-item {
   --padding-start: 16px;
   --padding-end: 16px;
   --inner-padding-end: 0;
   margin-bottom: 1px;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.contact-item:hover {
+  --background: var(--ion-color-light);
 }
 
 .contact-avatar {
@@ -20,6 +65,18 @@
   background: #22c55e;
   border: 2px solid white;
   border-radius: 50%;
+  animation: pulse-online 2s infinite;
+}
+
+@keyframes pulse-online {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.8;
+    transform: scale(0.95);
+  }
 }
 
 .contact-name {
@@ -48,6 +105,7 @@
 .message-time {
   font-size: 12px;
   color: var(--ion-color-medium);
+  white-space: nowrap;
 }
 
 .unread-badge {
@@ -55,9 +113,22 @@
   font-weight: 700;
   min-width: 20px;
   height: 20px;
+  animation: bounce-in 0.3s;
 }
 
-/* Chat */
+@keyframes bounce-in {
+  0% {
+    transform: scale(0);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Chat Header */
 .chat-header-info {
   display: flex;
   align-items: center;
@@ -81,6 +152,7 @@
   margin: 0;
 }
 
+/* Chat Content */
 .chat-content {
   --background: #e5ddd5;
 }
@@ -93,9 +165,40 @@
   min-height: 100%;
 }
 
+.empty-chat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  text-align: center;
+  color: rgba(0, 0, 0, 0.5);
+}
+
+.empty-chat p {
+  margin: 4px 0;
+}
+
+.empty-chat .hint {
+  font-size: 14px;
+  color: rgba(0, 0, 0, 0.3);
+}
+
 .message {
   display: flex;
   margin-bottom: 8px;
+  animation: message-appear 0.3s ease-out;
+}
+
+@keyframes message-appear {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .message.sent {
@@ -112,6 +215,7 @@
   border-radius: 12px;
   position: relative;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  word-wrap: break-word;
 }
 
 .message.sent .message-bubble {
@@ -129,6 +233,7 @@
   font-size: 14px;
   color: #000;
   word-wrap: break-word;
+  white-space: pre-wrap;
 }
 
 .message-time {
@@ -144,8 +249,6 @@
   --background: white;
   --border-style: solid;
   --border-width: 1px 0 0 0;
-  --border-color: var(--ion-color-light-shade);
-  padding: 8px;
 }
 
 .message-input {

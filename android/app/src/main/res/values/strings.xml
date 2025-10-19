@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SamuFlix</string>
+    <string name="title_activity_main">SamuFlix</string>
+    <string name="package_name">com.samuflix.app</string>
+    <string name="custom_url_scheme">com.samuflix.app</string>
+</resources>

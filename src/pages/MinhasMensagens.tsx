@@ -15,83 +15,45 @@ import {
   IonInput,
   IonButton,
   IonIcon,
-  IonBackButton,
-  IonButtons
+  IonButtons,
+  IonRefresher,
+  IonRefresherContent,
+  IonSpinner
 } from '@ionic/react';
 import { send, arrowBack } from 'ionicons/icons';
+import { useApp } from '../contexts/AppContext';
 import './MinhasMensagens.css';
 
-interface Contact {
-  id: number;
-  name: string;
-  avatar: string;
-  lastMessage: string;
-  time: string;
-  unread: number;
-  online: boolean;
-}
-
-interface Message {
-  id: number;
-  text: string;
-  sender: 'user' | 'contact';
-  time: string;
-}
-
 const MinhasMensagens: React.FC = () => {
+  const { contacts, getMessages, sendMessage, clearUnread, loadContacts, loading } = useApp();
   const [searchText, setSearchText] = useState('');
-  const [selectedContact, setSelectedContact] = useState<Contact | null>(null);
+  const [selectedContact, setSelectedContact] = useState<any>(null);
   const [messageText, setMessageText] = useState('');
-  const [messages, setMessages] = useState<Message[]>([]);
+  const [messages, setMessages] = useState<any[]>([]);
+  const [loadingMessages, setLoadingMessages] = useState(false);
   const contentRef = useRef<HTMLIonContentElement>(null);
 
-  const [contacts] = useState<Contact[]>([
-    {
-      id: 1,
-      name: 'João Silva',
-      avatar: 'https://ui-avatars.com/api/?name=Joao+Silva&background=random',
-      lastMessage: 'Ótimo vídeo! Obrigado por compartilhar',
-      time: '10:30',
-      unread: 2,
-      online: true
-    },
-    {
-      id: 2,
-      name: 'Maria Santos',
-      avatar: 'https://ui-avatars.com/api/?name=Maria+Santos&background=random',
-      lastMessage: 'Quando vai lançar o próximo tutorial?',
-      time: 'Ontem',
-      unread: 0,
-      online: false
-    },
-    {
-      id: 3,
-      name: 'Pedro Costa',
-      avatar: 'https://ui-avatars.com/api/?name=Pedro+Costa&background=random',
-      lastMessage: 'Consegui resolver o problema!',
-      time: '2 dias',
-      unread: 1,
-      online: true
-    },
-    {
-      id: 4,
-      name: 'Ana Paula',
-      avatar: 'https://ui-avatars.com/api/?name=Ana+Paula&background=random',
-      lastMessage: 'Adorei seu canal 👍',
-      time: '3 dias',
-      unread: 0,
-      online: false
-    }
-  ]);
-
-  const openChat = (contact: Contact) => {
+  const openChat = async (contact: any) => {
     setSelectedContact(contact);
-    // Simular mensagens anteriores
-    setMessages([
-      { id: 1, text: 'Olá! Tudo bem?', sender: 'contact', time: '10:25' },
-      { id: 2, text: 'Oi! Tudo ótimo, e você?', sender: 'user', time: '10:26' },
-      { id: 3, text: contact.lastMessage, sender: 'contact', time: contact.time }
-    ]);
+    setLoadingMessages(true);
+    
+    try {
+      // Carregar mensagens do contato
+      const loadedMessages = await getMessages(contact.id);
+      setMessages(loadedMessages);
+      
+      // Limpar não lidas
+      await clearUnread(contact.id);
+      
+      // Scroll para o final
+      setTimeout(() => {
+        contentRef.current?.scrollToBottom(300);
+      }, 100);
+    } catch (error) {
+      console.error('Erro ao carregar mensagens:', error);
+    } finally {
+      setLoadingMessages(false);
+    }
   };
 
   const closeChat = () => {
@@ -100,35 +62,53 @@ const MinhasMensagens: React.FC = () => {
     setMessageText('');
   };
 
-  const sendMessage = () => {
-    if (!messageText.trim()) return;
+  const handleSendMessage = async () => {
+    if (!messageText.trim() || !selectedContact) return;
 
-    const newMessage: Message = {
-      id: messages.length + 1,
-      text: messageText,
-      sender: 'user',
-      time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    const newMessage = {
+      id: Date.now().toString(),
+      text: messageText.trim(),
+      sender: 'user' as const,
+      time: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+      contactId: selectedContact.id
     };
 
-    setMessages([...messages, newMessage]);
-    setMessageText('');
+    try {
+      // Adicionar mensagem localmente primeiro (otimista)
+      setMessages(prev => [...prev, newMessage]);
+      setMessageText('');
 
-    // Auto scroll para a última mensagem
-    setTimeout(() => {
-      contentRef.current?.scrollToBottom(300);
-    }, 100);
+      // Salvar no storage
+      await sendMessage(newMessage);
+
+      // Auto scroll para a última mensagem
+      setTimeout(() => {
+        contentRef.current?.scrollToBottom(300);
+      }, 100);
+    } catch (error) {
+      console.error('Erro ao enviar mensagem:', error);
+      // Remover mensagem se falhar
+      setMessages(prev => prev.filter(m => m.id !== newMessage.id));
+    }
   };
 
   const handleKeyPress = (e: any) => {
-    if (e.key === 'Enter') {
-      sendMessage();
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSendMessage();
     }
+  };
+
+  const handleRefresh = async (event: CustomEvent) => {
+    await loadContacts();
+    event.detail.complete();
   };
 
   const filteredContacts = contacts.filter(contact =>
     contact.name.toLowerCase().includes(searchText.toLowerCase())
   );
 
+  // Renderizar Chat
   if (selectedContact) {
     return (
       <IonPage>
@@ -154,19 +134,33 @@ const MinhasMensagens: React.FC = () => {
         </IonHeader>
 
         <IonContent ref={contentRef} className="chat-content">
-          <div className="messages-container">
-            {messages.map((message) => (
-              <div
-                key={message.id}
-                className={`message ${message.sender === 'user' ? 'sent' : 'received'}`}
-              >
-                <div className="message-bubble">
-                  <p>{message.text}</p>
-                  <span className="message-time">{message.time}</span>
+          {loadingMessages ? (
+            <div className="loading-messages">
+              <IonSpinner name="crescent" />
+              <p>Carregando mensagens...</p>
+            </div>
+          ) : (
+            <div className="messages-container">
+              {messages.length === 0 ? (
+                <div className="empty-chat">
+                  <p>Nenhuma mensagem ainda</p>
+                  <p className="hint">Envie a primeira mensagem! 👋</p>
                 </div>
-              </div>
-            ))}
-          </div>
+              ) : (
+                messages.map((message) => (
+                  <div
+                    key={message.id}
+                    className={`message ${message.sender === 'user' ? 'sent' : 'received'}`}
+                  >
+                    <div className="message-bubble">
+                      <p>{message.text}</p>
+                      <span className="message-time">{message.time}</span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
         </IonContent>
 
         <IonFooter>
@@ -181,7 +175,7 @@ const MinhasMensagens: React.FC = () => {
             <IonButton
               slot="end"
               color="primary"
-              onClick={sendMessage}
+              onClick={handleSendMessage}
               disabled={!messageText.trim()}
             >
               <IonIcon icon={send} />
@@ -192,6 +186,7 @@ const MinhasMensagens: React.FC = () => {
     );
   }
 
+  // Renderizar Lista de Contatos
   return (
     <IonPage>
       <IonHeader>
@@ -209,41 +204,54 @@ const MinhasMensagens: React.FC = () => {
       </IonHeader>
       
       <IonContent fullscreen>
-        <IonList>
-          {filteredContacts.map((contact) => (
-            <IonItem
-              key={contact.id}
-              button
-              onClick={() => openChat(contact)}
-              className="contact-item"
-            >
-              <IonAvatar slot="start" className="contact-avatar">
-                <img src={contact.avatar} alt={contact.name} />
-                {contact.online && <div className="online-indicator"></div>}
-              </IonAvatar>
-              
-              <IonLabel>
-                <h2 className="contact-name">{contact.name}</h2>
-                <p className="last-message">{contact.lastMessage}</p>
-              </IonLabel>
-              
-              <div slot="end" className="contact-meta">
-                <span className="message-time">{contact.time}</span>
-                {contact.unread > 0 && (
-                  <IonBadge color="danger" className="unread-badge">
-                    {contact.unread}
-                  </IonBadge>
-                )}
-              </div>
-            </IonItem>
-          ))}
-        </IonList>
+        <IonRefresher slot="fixed" onIonRefresh={handleRefresh}>
+          <IonRefresherContent></IonRefresherContent>
+        </IonRefresher>
 
-        {filteredContacts.length === 0 && (
-          <div className="empty-state">
-            <h3>Nenhuma conversa encontrada</h3>
-            <p>Tente buscar por outro nome</p>
+        {loading ? (
+          <div className="loading-container">
+            <IonSpinner name="crescent" />
+            <p>Carregando conversas...</p>
           </div>
+        ) : (
+          <>
+            <IonList>
+              {filteredContacts.map((contact) => (
+                <IonItem
+                  key={contact.id}
+                  button
+                  onClick={() => openChat(contact)}
+                  className="contact-item"
+                >
+                  <IonAvatar slot="start" className="contact-avatar">
+                    <img src={contact.avatar} alt={contact.name} />
+                    {contact.online && <div className="online-indicator"></div>}
+                  </IonAvatar>
+                  
+                  <IonLabel>
+                    <h2 className="contact-name">{contact.name}</h2>
+                    <p className="last-message">{contact.lastMessage}</p>
+                  </IonLabel>
+                  
+                  <div slot="end" className="contact-meta">
+                    <span className="message-time">{contact.time}</span>
+                    {contact.unread > 0 && (
+                      <IonBadge color="danger" className="unread-badge">
+                        {contact.unread}
+                      </IonBadge>
+                    )}
+                  </div>
+                </IonItem>
+              ))}
+            </IonList>
+
+            {filteredContacts.length === 0 && (
+              <div className="empty-state">
+                <h3>Nenhuma conversa encontrada</h3>
+                <p>Tente buscar por outro nome</p>
+              </div>
+            )}
+          </>
         )}
       </IonContent>
     </IonPage>

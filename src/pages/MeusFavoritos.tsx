@@ -17,51 +17,37 @@ import {
   IonGrid,
   IonRow,
   IonCol,
-  IonChip
+  IonChip,
+  IonRefresher,
+  IonRefresherContent,
+  IonSpinner,
+  IonToast
 } from '@ionic/react';
 import { heart, play, trash, grid, list } from 'ionicons/icons';
+import { useApp } from '../contexts/AppContext';
 import './MeusFavoritos.css';
 
-interface FavoriteVideo {
-  id: number;
-  title: string;
-  thumbnail: string;
-  duration: string;
-  channel: string;
-  addedDate: string;
-}
-
 const MeusFavoritos: React.FC = () => {
+  const { favorites, toggleFavorite, loadFavorites, loading } = useApp();
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [favorites, setFavorites] = useState<FavoriteVideo[]>([
-    {
-      id: 1,
-      title: 'React Hooks: Guia Completo',
-      thumbnail: 'https://via.placeholder.com/320x180/61DAFB/000000?text=Video+1',
-      duration: '25:30',
-      channel: 'Dev Master',
-      addedDate: '1 semana atrás'
-    },
-    {
-      id: 2,
-      title: 'Ionic Framework Avançado',
-      thumbnail: 'https://via.placeholder.com/320x180/3880FF/FFFFFF?text=Video+2',
-      duration: '35:45',
-      channel: 'Mobile Dev',
-      addedDate: '3 dias atrás'
-    },
-    {
-      id: 3,
-      title: 'Capacitor Plugins Tutorial',
-      thumbnail: 'https://via.placeholder.com/320x180/53B9FF/000000?text=Video+3',
-      duration: '15:20',
-      channel: 'Tech Academy',
-      addedDate: '2 dias atrás'
-    }
-  ]);
+  const [showToast, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
 
-  const removeFavorite = (id: number) => {
-    setFavorites(favorites.filter(fav => fav.id !== id));
+  const removeFavorite = async (id: string, title: string) => {
+    try {
+      await toggleFavorite(id);
+      setToastMessage(`"${title}" removido dos favoritos`);
+      setShowToast(true);
+    } catch (error) {
+      console.error('Erro ao remover favorito:', error);
+      setToastMessage('Erro ao remover favorito');
+      setShowToast(true);
+    }
+  };
+
+  const handleRefresh = async (event: CustomEvent) => {
+    await loadFavorites();
+    event.detail.complete();
   };
 
   return (
@@ -88,6 +74,10 @@ const MeusFavoritos: React.FC = () => {
       </IonHeader>
       
       <IonContent fullscreen>
+        <IonRefresher slot="fixed" onIonRefresh={handleRefresh}>
+          <IonRefresherContent></IonRefresherContent>
+        </IonRefresher>
+
         <div className="favorites-header">
           <h2>
             <IonIcon icon={heart} color="danger" />
@@ -95,7 +85,12 @@ const MeusFavoritos: React.FC = () => {
           </h2>
         </div>
 
-        {favorites.length === 0 ? (
+        {loading ? (
+          <div className="loading-container">
+            <IonSpinner name="crescent" />
+            <p>Carregando favoritos...</p>
+          </div>
+        ) : favorites.length === 0 ? (
           <div className="empty-state">
             <IonIcon icon={heart} size="large" color="medium" />
             <h3>Nenhum favorito ainda</h3>
@@ -130,14 +125,14 @@ const MeusFavoritos: React.FC = () => {
                         <IonCardContent>
                           <div className="video-info">
                             <p className="channel-name">{video.channel}</p>
-                            <p className="added-date">Adicionado {video.addedDate}</p>
+                            <p className="added-date">Adicionado {video.uploadDate}</p>
                           </div>
                           
                           <IonButton
                             expand="block"
                             fill="outline"
                             color="danger"
-                            onClick={() => removeFavorite(video.id)}
+                            onClick={() => removeFavorite(video.id, video.title)}
                           >
                             <IonIcon slot="start" icon={trash} />
                             Remover
@@ -162,7 +157,7 @@ const MeusFavoritos: React.FC = () => {
                         <h3>{video.title}</h3>
                         <p>{video.channel}</p>
                         <IonChip color="medium" className="date-chip">
-                          Adicionado {video.addedDate}
+                          Adicionado {video.uploadDate}
                         </IonChip>
                       </div>
                       
@@ -173,7 +168,7 @@ const MeusFavoritos: React.FC = () => {
                         <IonButton
                           fill="clear"
                           color="danger"
-                          onClick={() => removeFavorite(video.id)}
+                          onClick={() => removeFavorite(video.id, video.title)}
                         >
                           <IonIcon icon={trash} />
                         </IonButton>
@@ -185,6 +180,14 @@ const MeusFavoritos: React.FC = () => {
             )}
           </div>
         )}
+
+        <IonToast
+          isOpen={showToast}
+          onDidDismiss={() => setShowToast(false)}
+          message={toastMessage}
+          duration={2000}
+          position="bottom"
+        />
       </IonContent>
     </IonPage>
   );
